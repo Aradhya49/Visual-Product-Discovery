@@ -1,0 +1,11 @@
+target/
+logs/
+RUNNING_PID
+
+__pycache__/
+*.pyc
+
+.project
+.classpath
+.settings/
+.idea/

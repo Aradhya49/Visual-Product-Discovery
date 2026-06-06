@@ -94,6 +94,7 @@ public class ShopController {
         };
         try {
             this.sessionConnection = com.visualshop.db.DatabaseManager.getConnection();
+            System.out.println("Connection obtained = " + sessionConnection);
         } catch (java.sql.SQLException e) {
             e.printStackTrace();
         }
@@ -103,6 +104,7 @@ public class ShopController {
     }
 
     private void loadInitialData() {
+    	System.out.println("loadInitialData called");
         for (CartItem ci : cartRepository.getCart(user.getId())) {
             cartMap.put(ci.getProduct().getId(), ci);
         }
@@ -188,7 +190,7 @@ public class ShopController {
         });
 
         // JPro web mode: replace click handling with browser-native file input overlay
-        visualSearchBtn.sceneProperty().addListener((obs, oldScene, newScene) -> {
+       /* visualSearchBtn.sceneProperty().addListener((obs, oldScene, newScene) -> {
             if (newScene != null) {
                 try {
                     WebAPI webAPI = WebAPI.getWebAPI(newScene);
@@ -216,6 +218,8 @@ public class ShopController {
                 }
             }
         });
+        
+        */
 
         HBox searchBox = new HBox(8, visualSearchBtn, searchField, searchBtn);
         searchBox.setAlignment(Pos.CENTER);
@@ -398,12 +402,16 @@ public class ShopController {
     //  MAIN UI BUILD
     // ══════════════════════════════════════════════════════════════════════
     private void buildUI() {
+    	 System.out.println("buildUI called");
         root.setTop(buildNavbar());
 
         productScrollPane.setFitToWidth(true);
         productScrollPane.setStyle("-fx-background: #f7f7f7; -fx-background-color: #f7f7f7;");
         productScrollPane.vvalueProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal.doubleValue() >= 0.90 && !isLoading && currentPage.equals("Home")) {
+            	System.out.println(
+            		    "sessionConnection = " + sessionConnection
+            		);
                 fetchNextBatchFromJDBC();
             }
         });
@@ -446,6 +454,8 @@ public class ShopController {
     //  DATA FETCHING WITH FILTERS
     // ══════════════════════════════════════════════════════════════════════
     private void fetchNextBatchFromJDBC() {
+    	System.out.println("fetchNextBatchFromJDBC called");
+    	System.out.println("sessionConnection = " + sessionConnection);
         if (isLoading) return;
         isLoading = true;
 
@@ -490,9 +500,13 @@ public class ShopController {
                 else ps.setString(i + 1, p.toString());
             }
 
-            java.sql.ResultSet rs = ps.executeQuery();
+            java.sql.ResultSet rs = ps.executeQuery();         
+            System.out.println("Query executed successfully");
             List<Product> fetched = new ArrayList<>();
+            int count = 0;
+
             while (rs.next()) {
+                count++;
                 fetched.add(new Product(
                     rs.getInt("id"),
                     rs.getString("name"),
@@ -503,6 +517,8 @@ public class ShopController {
                     rs.getString("image_url"),
                     rs.getString("description")));
             }
+            
+            System.out.println("Products fetched = " + count);
 
             if (offset == 0 && fetched.isEmpty()) {
                 Label noResult = new Label("No products found matching your filters.");
@@ -515,7 +531,11 @@ public class ShopController {
                 masterList.addAll(fetched);
                 offset += 24;
                 for (Product p : fetched) {
-                    gridPane.getChildren().add(createProductCard(p));
+                    try {
+                        gridPane.getChildren().add(createProductCard(p));
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                    }
                 }
             }
         } catch (java.sql.SQLException e) {
@@ -533,34 +553,46 @@ public class ShopController {
      * once it is downloaded.
      */
     private ImageView loadImageAsync(String url, double fitW, double fitH) {
+
         ImageView iv = new ImageView();
         iv.setFitWidth(fitW);
         iv.setFitHeight(fitH);
         iv.setPreserveRatio(true);
-        // Placeholder: a solid light-grey region while the real image loads
-        javafx.scene.shape.Rectangle placeholder = new javafx.scene.shape.Rectangle(fitW, fitH);
-        placeholder.setFill(javafx.scene.paint.Color.web("#e8e8e8"));
-        iv.setImage(null);
 
-        if (url != null && !url.isBlank()) {
-            Thread loader = new Thread(() -> {
-                try {
-                    Image img = new Image(url, fitW, fitH, true, true, false);
-                    if (!img.isError()) {
-                        Platform.runLater(() -> iv.setImage(img));
-                    }
-                } catch (Exception ignored) {}
-            }, "img-loader");
-            loader.setDaemon(true);
-            loader.start();
+        try {
+            if (url != null && !url.isBlank()) {
+
+                Image img = new Image(
+                        url,
+                        fitW,
+                        fitH,
+                        true,
+                        true,
+                        true
+                );
+
+                iv.setImage(img);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
         }
+
         return iv;
     }
 
     private VBox createProductCard(Product p) {
-        ImageView imageView = loadImageAsync(p.getImageUrl(), 180, 200);
+        
+    	System.out.println("Creating card for: " + p.getId());
+    	
+    	ImageView imageView = loadImageAsync(p.getImageUrl(), 180, 200);
 
-        String nameStr = p.getName().length() > 32 ? p.getName().substring(0, 29) + "…" : p.getName();
+        String productName =
+                p.getName() == null ? "Unknown Product" : p.getName();
+
+        String nameStr =
+                productName.length() > 32
+                ? productName.substring(0, 29) + "..."
+                : productName;
         Label title = new Label(nameStr);
         title.setStyle(
             "-fx-font-size: 12px; -fx-text-fill: #2d3748; -fx-font-family: 'Segoe UI';" +

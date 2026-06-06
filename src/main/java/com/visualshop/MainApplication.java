@@ -64,9 +64,8 @@ public class MainApplication extends Application {
     public static void main(String[] args) {
         try {
             launch(args);
-        } catch (Exception e) {
-            Alert alert = new Alert(Alert.AlertType.ERROR, "Application startup failed: " + e.getMessage());
-            alert.showAndWait();
+        }catch (Exception e) {
+            e.printStackTrace();
         }
     }
 }
